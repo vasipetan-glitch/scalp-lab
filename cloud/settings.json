@@ -5,5 +5,6 @@
   "maxTradesPerDay": 12,
   "maxHoldMin": 0,
   "newsFilter": true,
-  "paused": false
+  "paused": false,
+  "pausedCharts": ["NAS100", "USDJPY"]
 }

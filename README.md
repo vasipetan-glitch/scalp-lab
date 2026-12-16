@@ -102,7 +102,9 @@ Backtests are always more optimistic than real trading, and these samples are sm
   every minute. Trades show up about 10–20 minutes after they happen; the results are the same as on the PC.
   The phone doesn't need to be on: everything runs on GitHub.
 - Settings: edit `cloud/settings.json` on GitHub (`mode`: auto / all / custom, `riskPct`,
-  `dailyLossPct`, `maxTradesPerDay`, `maxHoldMin` (0 = no limit), `newsFilter`, `paused`).
+  `dailyLossPct`, `maxTradesPerDay`, `maxHoldMin` (0 = no limit), `newsFilter`, `paused`,
+  `pausedCharts`: charts that open no new trades, e.g. `["NAS100", "USDJPY"]`; `[]` trades all charts).
+  On the PC the same pause is in Settings → "Charts to trade".
   To start again at $100, delete `cloud/state.json`.
 - Phone alerts (optional): install the free **ntfy** app, subscribe to a secret topic name, and save the same
   name on GitHub as a repository secret called `NTFY_TOPIC` (Settings → Secrets and variables → Actions).

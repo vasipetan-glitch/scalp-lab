@@ -7,7 +7,8 @@
   const KEEP = 3000;    // 5-min bars kept in memory per symbol
 
   // maxHoldMin 0 = no time limit (trades run until TP/SL; everything is closed at 16:55 New York)
-  SL.defaultSettings = () => ({ riskPct: 1, mode: 'auto', paused: false, dailyLossPct: 5, maxTradesPerDay: 12, custom: {}, maxHoldMin: 0, newsFilter: true });
+  // pausedCharts: charts that open no new trades (open trades there still run to SL/TP)
+  SL.defaultSettings = () => ({ riskPct: 1, mode: 'auto', paused: false, pausedCharts: [], dailyLossPct: 5, maxTradesPerDay: 12, custom: {}, maxHoldMin: 0, newsFilter: true });
 
   // ---------- news filter ----------
   // High-impact events that move each market; no new trades from 30 min before to 15 min after.
@@ -60,7 +61,7 @@
       const bucket = Math.floor(bar.t / 300) * 300;
       if (S.cur && S.cur.t !== bucket) { this._close5m(sym, S.cur); S.cur = null; }
       const pend = st.pending[sym];
-      if (pend) { delete st.pending[sym]; this._open(sym, pend, bar.o, bar.t); }
+      if (pend) { delete st.pending[sym]; if (!this._blocked(sym)) this._open(sym, pend, bar.o, bar.t); }
       this._manage(sym, bar);
       this._agg(sym, bar, bucket);
       if (bar.t + this.baseSec >= bucket + 300) { this._close5m(sym, S.cur); S.cur = null; }
@@ -115,9 +116,15 @@
       return { pnl, n };
     }
 
+    // Trading paused for everything, or for this chart only
+    _blocked(sym) {
+      const set = this.st.settings;
+      return !!set.paused || (set.pausedCharts || []).includes(sym);
+    }
+
     _canTrade(sym, t) {
       const st = this.st, set = st.settings;
-      if (set.paused || st.pending[sym] || st.open.some((p) => p.sym === sym)) return false;
+      if (this._blocked(sym) || st.pending[sym] || st.open.some((p) => p.sym === sym)) return false;
       if (set.maxOpen > 0 && st.open.length + Object.keys(st.pending).length >= set.maxOpen) return false; // optional cap on open trades
       if (st.cooldown[sym] && t < st.cooldown[sym]) return false;
       const z = SL.zoned(t, SL.NY);

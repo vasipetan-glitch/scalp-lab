@@ -149,7 +149,9 @@
       const list = bt.combos.filter((c) => c.sym === sym).sort((a, b) => (b.selected - a.selected) || (b.all.avgR - a.all.avgR));
       if (!list.length) return '';
       const on = list.filter((c) => isActive(c.sym, c.strat));
-      return `<h3>${label(sym)} — ${on.length ? 'trading: ' + on.map((c) => esc(SL.STRAT[c.strat].short + (c.label ? ' (' + c.label + ')' : ''))).join(' + ') : 'nothing passed, so not trading this chart'}</h3>
+      const what = SL.isChartPaused(st, sym) ? 'paused by you (no new trades; tests still shown)'
+        : on.length ? 'trading: ' + on.map((c) => esc(SL.STRAT[c.strat].short + (c.label ? ' (' + c.label + ')' : ''))).join(' + ') : 'nothing passed, so not trading this chart';
+      return `<h3>${label(sym)} — ${what}</h3>
         <div class="table-wrap"><table>${head}${list.map(row).join('')}</table></div>`;
     }).join('');
     $('labBody').innerHTML = `
@@ -161,11 +163,13 @@
   };
 
   ui.renderSettings = function (st, onSave, onReset) {
-    const s = st.settings, custom = s.custom || {};
+    const s = st.settings, custom = s.custom || {}, paused = SL.pausedCharts(st);
     const radio = (v, t) => `<label><input type="radio" name="mode" value="${v}" ${s.mode === v ? 'checked' : ''}> ${t}</label>`;
     $('settingsBody').innerHTML = `<div class="form">
       <label for="sRisk"><b>Risk per trade</b></label><div><input type="number" id="sRisk" min="0.25" max="3" step="0.25" value="${s.riskPct}"> % of balance</div>
       <div class="help">1% of $100 = $1 at risk per trade. The lot size is calculated from the distance to the stop loss.</div>
+      <label><b>Charts to trade</b></label><div class="radio">${SL.SYMBOLS.map((x) => `<label><input type="checkbox" data-chart="${x}" ${paused.includes(x) ? '' : 'checked'}> ${label(x)}</label>`).join('')}</div>
+      <div class="help">Untick a chart to pause it: no new trades there (a trade that is already open still runs to its SL or TP). Its tests keep running in the Strategy Lab.</div>
       <label><b>Which strategies trade</b></label><div class="radio">${radio('auto', 'Auto (recommended) — for each chart, its own best strategies with tuned settings, only if they passed the test')}${radio('all', 'All strategies (collect data)')}${radio('custom', 'Custom (table below)')}</div>
       <label for="sDaily"><b>Daily loss limit</b></label><div><input type="number" id="sDaily" min="1" max="50" step="1" value="${s.dailyLossPct}"> % — stop opening trades for the day after losing this much</div>
       <label for="sMax"><b>Max trades per day</b></label><div><input type="number" id="sMax" min="1" max="50" step="1" value="${s.maxTradesPerDay}"></div>
@@ -187,6 +191,7 @@
       onSave({
         riskPct: num('sRisk', 0.25, 3, 1), dailyLossPct: num('sDaily', 1, 50, 5), maxTradesPerDay: Math.round(num('sMax', 1, 50, 12)),
         maxHoldMin: Math.round(num('sHold', 0, 1440, 0)), newsFilter: $('sNews').checked,
+        pausedCharts: SL.SYMBOLS.filter((x) => { const el = document.querySelector(`#settingsBody input[data-chart="${x}"]`); return el && !el.checked; }),
         mode: (document.querySelector('input[name=mode]:checked') || {}).value || 'auto', custom: c,
       });
       $('sMsg').textContent = 'Saved.';

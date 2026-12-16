@@ -301,8 +301,10 @@
     if (app.viewer) return viewerBanner();
     const st = app.st;
     if (st.settings.paused) return banner('Trading is <b>paused</b>. Open trades are still managed (SL/TP/time limit). Press "Resume trading" to continue.', true);
-    const active = activeText();
+    const active = activeText(), pausedList = SL.pausedCharts(st);
+    const pausedLine = pausedList.length ? ` Paused by you: <b>${pausedList.map(F.label).join(', ')}</b> (no new trades there; change it in Settings).` : '';
     if (!active.length) {
+      if (pausedList.length === SL.SYMBOLS.length) return banner('<b>All charts are paused</b> (Settings → Charts to trade). Open trades are still managed.', true);
       return banner(st.settings.mode === 'auto'
         ? '<b>No strategy passed the backtest, so Auto mode is not trading.</b> That is the honest result after spreads. To collect live data anyway, choose "All strategies" in Settings.'
         : '<b>No strategy is switched on.</b> Pick some in Settings.', true);
@@ -326,9 +328,9 @@
       return '';
     };
     const onlyNas = SL.COMBOS.filter((c) => isEnabled(c.sym, c.strat)).every((c) => c.sym === 'NAS100');
-    const idle = SL.SYMBOLS.filter((s) => !SL.COMBOS.some((c) => c.sym === s && isEnabled(c.sym, c.strat))).map(F.label);
+    const idle = SL.SYMBOLS.filter((s) => !pausedList.includes(s) && !SL.COMBOS.some((c) => c.sym === s && isEnabled(c.sym, c.strat))).map(F.label);
     banner((closed ? `Markets are closed right now and reopen${reopen ? ` about <b>${reopen}</b> your time` : ' soon'}. ` : '<b>Running.</b> ') +
-      `Active: ${active.join(' · ')}.` +
+      `Active: ${active.join(' · ')}.` + pausedLine +
       (idle.length ? ` Not trading ${idle.join(', ')} (no strategy good enough in the test).` : '') +
       (onlyNas ? ` NAS100 setups only appear in New York hours: about <b>${nyLocal(570)}–${nyLocal(960)}</b> your time, Monday to Friday.` : '') +
       newsLine() + ' Keep this tab and the server window open (if you close them, missed time is replayed when you come back).');
@@ -418,7 +420,8 @@
     const closed = SL.SYMBOLS.every((x) => !app.feed[x] || app.feed[x].state === 'closed');
     banner(`<b>Cloud demo</b> — runs on GitHub about every 10 minutes, even when your PC is off. Last update <b>${F.tLocal(s.updatedAt)}</b> (${mins} min ago)${mins > 40 ? ' — GitHub is running late; it catches up on the next run' : ''}. ` +
       (st.settings.paused ? 'Trading is <b>paused</b> (see Settings). ' : '') + (closed ? 'Markets are closed right now. ' : '') +
-      (active.length ? `Active: ${active.join(' · ')}.` : 'No strategy is active.') + newsLine(), mins > 40 || st.settings.paused);
+      (active.length ? `Active: ${active.join(' · ')}.` : 'No strategy is active.') +
+      (SL.pausedCharts(st).length ? ` Paused: <b>${SL.pausedCharts(st).map(F.label).join(', ')}</b> (no new trades there).` : '') + newsLine(), mins > 40 || st.settings.paused);
   }
 
   function renderCloudSettings() {
@@ -427,9 +430,9 @@
     const mode = { auto: 'Auto (best tested strategies for each chart)', markets: 'Auto (best tested strategies for each chart)', all: 'All strategies', custom: 'Custom' }[s.mode] || s.mode;
     const row = (l, v) => `<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
     $('settingsBody').innerHTML = `<p>The cloud demo reads its settings from <code>cloud/settings.json</code> in your GitHub repository. Change them there — the next run (about 10 minutes) uses them.</p>
-      <div class="table-wrap"><table>${row('Strategies', F.esc(mode))}${row('Risk per trade', s.riskPct + '%')}${row('Daily loss limit', s.dailyLossPct + '%')}${row('Max trades per day', s.maxTradesPerDay)}${row('Time limit per trade', s.maxHoldMin > 0 ? s.maxHoldMin + ' min' : 'none (until TP or SL; closed at 16:55 New York)')}${row('News filter', s.newsFilter !== false ? 'on' : 'off')}${row('Paused', s.paused ? 'yes' : 'no')}</table></div>
+      <div class="table-wrap"><table>${row('Strategies', F.esc(mode))}${row('Risk per trade', s.riskPct + '%')}${row('Daily loss limit', s.dailyLossPct + '%')}${row('Max trades per day', s.maxTradesPerDay)}${row('Time limit per trade', s.maxHoldMin > 0 ? s.maxHoldMin + ' min' : 'none (until TP or SL; closed at 16:55 New York)')}${row('News filter', s.newsFilter !== false ? 'on' : 'off')}${row('Paused charts', SL.pausedCharts(app.st).map(F.label).join(', ') || 'none')}${row('Paused (everything)', s.paused ? 'yes' : 'no')}</table></div>
       ${edit ? `<p style="margin-top:12px"><a class="btn" href="${edit}" target="_blank" rel="noopener">Edit settings on GitHub</a></p>` : ''}
-      <p class="muted small">"mode" can be "auto", "markets", "all" or "custom"; "maxHoldMin" is minutes (0 = no limit); "newsFilter" and "paused" are true or false. To start again at $100, delete <code>cloud/state.json</code> in the repository.</p>`;
+      <p class="muted small">"mode" can be "auto", "markets", "all" or "custom"; "maxHoldMin" is minutes (0 = no limit); "newsFilter" and "paused" are true or false; "pausedCharts" lists charts that open no new trades, for example ["NAS100", "USDJPY"] (use [] to trade all charts). To start again at $100, delete <code>cloud/state.json</code> in the repository.</p>`;
   }
 
   async function initViewer() {

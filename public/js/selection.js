@@ -11,8 +11,13 @@
   const MAX_PER_CHART = 2;
   const stats = (tr) => SL.computeStats(tr, 100);
 
+  // Charts the user paused (no new trades there, whatever the tests say)
+  SL.pausedCharts = (st) => ((st && st.settings && st.settings.pausedCharts) || []).filter((s) => SL.INSTRUMENTS[s]);
+  SL.isChartPaused = (st, sym) => SL.pausedCharts(st).includes(sym);
+
   // Which strategies (with their tuned settings) run on a chart right now: [{ strat, p, label, pr }]
   SL.activeFor = function (st, bt, sym) {
+    if (SL.isChartPaused(st, sym)) return [];
     const mode = st.settings.mode;
     const combos = (bt && bt.combos) || [];
     const entry = (id) => {
