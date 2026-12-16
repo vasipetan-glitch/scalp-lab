@@ -164,7 +164,8 @@
   }
 
   async function poll() {
-    if (app.busy || !app.eng) return;
+    // Not while startLive() is still replaying missed time: both would replay it (double trades, out-of-order candles)
+    if (app.busy || app.catchingUp || !app.eng) return;
     app.busy = true;
     try {
       const now = SL.nowSec();
